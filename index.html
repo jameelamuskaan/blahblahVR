@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Al Wasl — The Connection | WebXR Experience</title>
+  <meta name="description" content="A virtual reality journey through 192 cultures, inspired by Expo 2020 Dubai." />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       LOADING SCREEN
+       Shown while A-Frame initialises the 3D scene.
+  ══════════════════════════════════════════════════════════════════════ -->
+  <div id="loading-screen">
+    <div class="loader-content">
+      <div class="loader-dome"></div>
+      <h1>AL WASL</h1>
+      <p>Preparing the world for you…</p>
+      <div class="loader-bar">
+        <div class="loader-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       HUD — Top overlay (desktop only, hidden in VR headset)
+  ══════════════════════════════════════════════════════════════════════ -->
+  <div id="hud">
+    <div id="hud-logo">
+      <span class="hud-title">AL WASL</span>
+      <span class="hud-subtitle">The Connection · Expo 2020 Dubai</span>
+    </div>
+    <div id="hud-instructions">
+      <span>🖱 Click a pavilion to explore</span>
+      <span>⌨ WASD to walk · Mouse to look</span>
+      <span>🥽 VR headset button below-right</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       INFO PANEL — slides in from the right when a pavilion is clicked
+  ══════════════════════════════════════════════════════════════════════ -->
+  <div id="info-panel" class="hidden">
+    <button id="info-close" onclick="closePanel()" title="Close (Esc)">✕</button>
+
+    <div id="info-flag"></div>
+    <h2 id="info-country"></h2>
+    <p id="info-tagline"></p>
+    <div id="info-theme-bar"></div>
+
+    <div id="info-facts"></div>
+
+    <p id="info-description"></p>
+
+    <div id="info-stats"></div>
+
+    <!-- Highlight tags rendered by JS -->
+    <div id="info-highlights"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       A-FRAME VR SCENE
+       The entire 3D world lives inside <a-scene>.
+       Pavilions and paths are injected dynamically by main.js.
+  ══════════════════════════════════════════════════════════════════════ -->
+  <a-scene
+    id="vr-scene"
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true; logarithmicDepthBuffer: true"
+    vr-mode-ui="enabled: true"
+    loading-screen="enabled: false"
+    fog="type: exponential; color: #0a0812; density: 0.006"
+    background="color: #0a0812"
+  >
+
+    <!-- ── ASSETS & MIXINS ───────────────────────────────────────────────── -->
+    <a-assets timeout="10000">
+      <!-- Reusable mixin for the animated column accents on pavilions -->
+      <a-mixin id="col-accent"
+        geometry="primitive: cylinder; radius: 0.08; height: 0.4"
+        material="metalness: 0.8; roughness: 0.2"
+      ></a-mixin>
+    </a-assets>
+
+    <!-- ── CAMERA RIG ─────────────────────────────────────────────────────
+         WASD movement + mouse look on desktop.
+         In VR: head-tracking + controllers handled by WebXR automatically.
+    ──────────────────────────────────────────────────────────────────── -->
+    <a-entity id="rig" position="0 0 10">
+      <a-entity
+        id="camera"
+        camera="fov: 75; near: 0.05"
+        position="0 1.6 0"
+        look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: true"
+        wasd-controls="speed: 5; fly: false; acceleration: 65"
+      >
+        <!--
+          Cursor entity — handles click raycasting on desktop.
+          In VR mode, controllers take over via WebXR.
+        -->
+        <a-entity
+          cursor="fovScaling: true; rayOrigin: mouse"
+          raycaster="objects: .clickable; far: 80; interval: 60"
+        ></a-entity>
+      </a-entity>
+    </a-entity>
+
+
+    <!-- ── AMBIENT & DIRECTIONAL LIGHTING ───────────────────────────────── -->
+    <!-- Soft cool ambient fill -->
+    <a-entity light="type: ambient; color: #1a1035; intensity: 1.2"></a-entity>
+    <!-- Warm golden directional (simulates moon) -->
+    <a-entity light="type: directional; color: #c9a227; intensity: 0.4; castShadow: false"
+              position="10 20 10"></a-entity>
+    <!-- Cold rim light from opposite side -->
+    <a-entity light="type: directional; color: #3344aa; intensity: 0.2"
+              position="-10 15 -10"></a-entity>
+
+
+    <!-- ── SKY ───────────────────────────────────────────────────────────── -->
+    <!--
+      Deep navy night sky matching Dubai desert nights.
+      Stars are added programmatically in main.js for full control.
+    -->
+    <a-sky color="#060410"></a-sky>
+
+
+    <!-- ── GROUND PLANE ──────────────────────────────────────────────────── -->
+    <!-- Dark reflective surface — like polished stone -->
+    <a-plane
+      position="0 0 0"
+      rotation="-90 0 0"
+      width="300" height="300"
+      material="color: #0d0b1a; roughness: 0.85; metalness: 0.15"
+    ></a-plane>
+
+    <!-- Gold wireframe grid overlay — creates the "digital expo floor" feel -->
+    <a-plane
+      position="0 0.015 0"
+      rotation="-90 0 0"
+      width="200" height="200"
+      material="color: #c9a227; wireframe: true; opacity: 0.07; transparent: true"
+      geometry="segmentsWidth: 40; segmentsHeight: 40"
+    ></a-plane>
+
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         AL WASL DOME — Central iconic structure
+         The golden torus (dome silhouette) is the world's centrepiece,
+         inspired by the real Al Wasl Dome at Expo 2020 Dubai.
+    ══════════════════════════════════════════════════════════════════ -->
+    <a-entity id="al-wasl-dome" position="0 0 0">
+
+      <!-- Outer horizontal ring (primary) -->
+      <a-torus
+        position="0 8 0"
+        radius="6" radius-tubular="0.18" segments-tubular="80"
+        material="color: #c9a227; metalness: 0.95; roughness: 0.05;
+                  emissive: #c9a227; emissiveIntensity: 0.5"
+        animation="property: rotation; from: 0 0 0; to: 0 360 0;
+                   loop: true; dur: 22000; easing: linear"
+      ></a-torus>
+
+      <!-- Second ring — tilted 60° -->
+      <a-torus
+        position="0 8 0"
+        radius="6" radius-tubular="0.12" segments-tubular="80"
+        rotation="60 0 0"
+        material="color: #e8d5a3; metalness: 0.9; roughness: 0.08;
+                  emissive: #c9a227; emissiveIntensity: 0.35;
+                  opacity: 0.75; transparent: true"
+        animation="property: rotation; from: 60 0 0; to: 60 360 0;
+                   loop: true; dur: 30000; easing: linear"
+      ></a-torus>
+
+      <!-- Third ring — tilted -60° -->
+      <a-torus
+        position="0 8 0"
+        radius="6" radius-tubular="0.10" segments-tubular="80"
+        rotation="-60 0 0"
+        material="color: #ffffff; metalness: 0.8; roughness: 0.1;
+                  emissive: #aaaaff; emissiveIntensity: 0.2;
+                  opacity: 0.5; transparent: true"
+        animation="property: rotation; from: -60 0 0; to: -60 360 0;
+                   loop: true; dur: 18000; easing: linear"
+      ></a-torus>
+
+      <!-- Inner dome sphere (glowing purple-navy interior) -->
+      <a-sphere
+        position="0 8 0"
+        radius="4.5" segments-width="32" segments-height="32"
+        material="color: #15103a; metalness: 0.4; roughness: 0.3;
+                  emissive: #2a1560; emissiveIntensity: 0.6;
+                  opacity: 0.88; transparent: true"
+        animation="property: scale;
+                   from: 1 1 1; to: 1.03 1.03 1.03;
+                   loop: true; dir: alternate; dur: 4000; easing: easeInOutSine"
+      ></a-sphere>
+
+      <!-- Dome support base (cylinder) -->
+      <a-cylinder
+        position="0 1.5 0"
+        radius="3.5" height="3"
+        material="color: #c9a227; metalness: 0.85; roughness: 0.15"
+      ></a-cylinder>
+
+      <!-- Outer decorative step ring at base -->
+      <a-cylinder
+        position="0 0.25 0"
+        radius="5.5" height="0.5"
+        material="color: #0d0b1a; metalness: 0.5; roughness: 0.4"
+      ></a-cylinder>
+      <a-cylinder
+        position="0 0.6 0"
+        radius="4.5" height="0.5"
+        material="color: #1a1640; metalness: 0.5; roughness: 0.4"
+      ></a-cylinder>
+
+      <!-- Vertical beam of golden light (projector effect) -->
+      <a-cylinder
+        position="0 24 0"
+        radius="0.4" height="48"
+        material="color: #c9a227; opacity: 0.1; transparent: true;
+                  emissive: #c9a227; emissiveIntensity: 0.5; shader: flat"
+        animation="property: material.opacity; from: 0.1; to: 0.04;
+                   loop: true; dir: alternate; dur: 3500; easing: easeInOutSine"
+      ></a-cylinder>
+
+      <!-- Al Wasl title text — facing visitor spawn position -->
+      <a-text
+        value="AL WASL"
+        position="0 3.4 3.6"
+        align="center"
+        color="#c9a227"
+        scale="2.4 2.4 2.4"
+        font="https://cdn.aframe.io/fonts/Exo2Bold.fnt"
+      ></a-text>
+      <a-text
+        value="THE CONNECTION"
+        position="0 2.6 3.6"
+        align="center"
+        color="#e8d5a3"
+        scale="1.1 1.1 1.1"
+        font="https://cdn.aframe.io/fonts/Exo2Bold.fnt"
+      ></a-text>
+      <a-text
+        value="EXPO 2020 DUBAI"
+        position="0 2.0 3.6"
+        align="center"
+        color="#888888"
+        scale="0.8 0.8 0.8"
+      ></a-text>
+
+      <!-- Interior dome light source -->
+      <a-entity
+        light="type: point; color: #c9a227; intensity: 4; distance: 30"
+        position="0 8 0"
+      ></a-entity>
+
+    </a-entity>
+    <!-- /al-wasl-dome -->
+
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         DYNAMIC CONTENT — injected by main.js at runtime
+         ┌─────────────────────────────────────────────────────────┐
+         │  #pavilions-container  ← country pavilions              │
+         │  #pathways-container   ← glowing floor paths            │
+         └─────────────────────────────────────────────────────────┘
+    ══════════════════════════════════════════════════════════════════ -->
+    <a-entity id="pavilions-container"></a-entity>
+    <a-entity id="pathways-container"></a-entity>
+
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         AMBIENT ATMOSPHERE — floating particles in the world space
+    ══════════════════════════════════════════════════════════════════ -->
+    <!-- Four subtle floating orbs at varying heights to give depth -->
+    <a-sphere position="15 12 -30" radius="0.5"
+      material="color: #c9a227; opacity: 0.12; transparent: true; emissive: #c9a227; emissiveIntensity: 0.5; shader: flat"
+      animation="property: position; to: 15 14 -30; loop: true; dir: alternate; dur: 6000; easing: easeInOutSine">
+    </a-sphere>
+    <a-sphere position="-20 9 20" radius="0.4"
+      material="color: #4466ff; opacity: 0.1; transparent: true; emissive: #4466ff; emissiveIntensity: 0.5; shader: flat"
+      animation="property: position; to: -20 11 20; loop: true; dir: alternate; dur: 8000; easing: easeInOutSine">
+    </a-sphere>
+    <a-sphere position="30 7 15" radius="0.35"
+      material="color: #ff6633; opacity: 0.1; transparent: true; emissive: #ff6633; emissiveIntensity: 0.5; shader: flat"
+      animation="property: position; to: 30 9 15; loop: true; dir: alternate; dur: 5000; easing: easeInOutSine">
+    </a-sphere>
+    <a-sphere position="-15 11 -25" radius="0.45"
+      material="color: #33ff88; opacity: 0.08; transparent: true; emissive: #33ff88; emissiveIntensity: 0.5; shader: flat"
+      animation="property: position; to: -15 13 -25; loop: true; dir: alternate; dur: 7000; easing: easeInOutSine">
+    </a-sphere>
+
+  </a-scene>
+  <!-- /a-scene -->
+
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       MAIN SCRIPT (ES module — must come after the DOM)
+  ══════════════════════════════════════════════════════════════════════ -->
+  <script type="module" src="/main.js"></script>
+
+</body>
+</html>
